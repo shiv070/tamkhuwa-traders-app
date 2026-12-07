@@ -1,0 +1,38 @@
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.auth import router as auth_router
+from app.api.customers import router as customers_router
+from app.core.config import get_settings
+
+settings = get_settings()
+app = FastAPI(title="Tamkhuwa Traders API", version="1.0.0", docs_url="/docs", openapi_url="/openapi.json")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(customers_router, prefix="/api/v1")
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    if isinstance(exc.detail, dict):
+        payload = exc.detail
+        code = payload.get("code", "REQUEST_ERROR")
+        message = payload.get("message", str(payload))
+    else:
+        code = "REQUEST_ERROR"
+        message = str(exc.detail)
+    return JSONResponse(status_code=exc.status_code, content={"error": {"code": code, "message": message}})
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
