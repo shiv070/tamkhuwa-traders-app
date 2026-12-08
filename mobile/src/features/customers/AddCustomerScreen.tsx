@@ -27,6 +27,8 @@ export function AddCustomerScreen() {
           { text: 'Not now', style: 'cancel' },
           { text: 'Open WhatsApp', onPress: () => Linking.openURL(customer.wa_link!) },
         ]);
+      } else {
+        Alert.alert('Message submitted', customer.status === 'SENT' ? 'The thank-you message was sent automatically.' : 'The automatic send could not complete. Check the customer status.');
       }
       setName(''); setMobile(''); setConsent(false);
     }

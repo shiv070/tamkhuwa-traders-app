@@ -16,6 +16,8 @@ def test_cloud_provider_stores_message_id(monkeypatch):
     monkeypatch.setattr(settings, "whatsapp_cloud_token", "test-token")
     monkeypatch.setattr(settings, "whatsapp_phone_number_id", "123456")
     monkeypatch.setattr(settings, "whatsapp_template_name", "thank_you")
+    monkeypatch.setattr(settings, "whatsapp_template_language", "hi")
+    monkeypatch.setattr(settings, "whatsapp_cloud_api_version", "v25.0")
 
     class MockResponse:
         def raise_for_status(self):

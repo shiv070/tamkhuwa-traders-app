@@ -12,11 +12,12 @@ class CloudProvider(MessageProvider):
 
         payload: dict = {
             "messaging_product": "whatsapp",
+            "recipient_type": "individual",
             "to": phone_e164.lstrip("+"),
             "type": "template",
             "template": {
                 "name": settings.whatsapp_template_name,
-                "language": {"code": "en"},
+                "language": {"code": settings.whatsapp_template_language},
                 "components": [{"type": "body", "parameters": [{"type": "text", "text": name}]}],
             },
         }
@@ -28,7 +29,7 @@ class CloudProvider(MessageProvider):
 
         try:
             response = httpx.post(
-                f"https://graph.facebook.com/v22.0/{settings.whatsapp_phone_number_id}/messages",
+                f"https://graph.facebook.com/{settings.whatsapp_cloud_api_version}/{settings.whatsapp_phone_number_id}/messages",
                 headers={"Authorization": f"Bearer {settings.whatsapp_cloud_token}", "Content-Type": "application/json"},
                 json=payload,
                 timeout=20,
@@ -39,5 +40,12 @@ class CloudProvider(MessageProvider):
             if not message_id:
                 return ProviderResult(status="FAILED", error_reason="WhatsApp returned no message id")
             return ProviderResult(status="SENT", message_id=message_id)
+        except httpx.HTTPStatusError as exc:
+            try:
+                details = exc.response.json()
+                reason = details.get("error", {}).get("message")
+            except ValueError:
+                reason = None
+            return ProviderResult(status="FAILED", error_reason=reason or f"WhatsApp API returned HTTP {exc.response.status_code}")
         except httpx.HTTPError as exc:
-            return ProviderResult(status="FAILED", error_reason=f"WhatsApp API request failed: {exc}")
+            return ProviderResult(status="FAILED", error_reason=f"WhatsApp API request failed: {exc.__class__.__name__}")
