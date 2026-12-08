@@ -13,9 +13,12 @@ def main() -> None:
 
     db = SessionLocal()
     try:
-        existing = db.query(Owner).filter(Owner.username == username).first()
+        existing = db.query(Owner).order_by(Owner.id).first()
         if existing:
-            print("Owner already exists")
+            existing.username = username
+            existing.password_hash = hash_password(password)
+            db.commit()
+            print("Owner credentials updated")
             return
         db.add(Owner(username=username, password_hash=hash_password(password)))
         db.commit()
