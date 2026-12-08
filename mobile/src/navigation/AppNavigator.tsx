@@ -2,12 +2,14 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from '../store/store';
 import { restoreSession } from '../features/auth/authSlice';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import { AddCustomerScreen } from '../features/customers/AddCustomerScreen';
 import { CustomersScreen } from '../features/customers/CustomersScreen';
 import { SettingsScreen } from '../features/customers/SettingsScreen';
+import { BillsScreen } from '../features/bills/BillsScreen';
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -18,13 +20,14 @@ function MainTabs() {
       <Tabs.Screen name="Customers" component={CustomersScreen} />
       <Tabs.Screen name="Add" component={AddCustomerScreen} />
       <Tabs.Screen name="Settings" component={SettingsScreen} />
+      <Tabs.Screen name="Bills" component={BillsScreen} />
     </Tabs.Navigator>
   );
 }
 
 export function AppNavigator() {
-  const dispatch = useAppDispatch();
-  const { token, isRestoring } = useAppSelector((state) => state.auth);
+  const dispatch = useDispatch<AppDispatch>();
+  const { token, isRestoring } = useSelector((state: unknown) => (state as RootState).auth);
 
   useEffect(() => { void dispatch(restoreSession()); }, [dispatch]);
 
