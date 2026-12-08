@@ -5,6 +5,8 @@ from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.customers import router as customers_router
 from app.core.config import get_settings
+from app.models.customer import Customer
+from app.models.owner import Owner
 
 settings = get_settings()
 app = FastAPI(title="Tamkhuwa Traders API", version="1.0.0", docs_url="/docs", openapi_url="/openapi.json")

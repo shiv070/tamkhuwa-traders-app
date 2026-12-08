@@ -14,4 +14,4 @@ class Owner(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    customers: Mapped[list["Customer"]] = relationship(back_populates="owner")
+    customers: Mapped[list["Customer"]] = relationship("app.models.customer.Customer", back_populates="owner")

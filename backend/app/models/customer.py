@@ -27,4 +27,4 @@ class Customer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
-    owner: Mapped["Owner"] = relationship(back_populates="customers")
+    owner: Mapped["Owner"] = relationship("app.models.owner.Owner", back_populates="customers")

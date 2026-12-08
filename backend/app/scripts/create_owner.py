@@ -3,6 +3,7 @@ import os
 from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.owner import Owner
+from app.models.customer import Customer
 
 
 def main() -> None:
