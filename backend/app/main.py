@@ -11,10 +11,11 @@ from app.models.owner import Owner
 settings = get_settings()
 app = FastAPI(title="Tamkhuwa Traders API", version="1.0.0", docs_url="/docs", openapi_url="/openapi.json")
 
+cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()],
-    allow_credentials=True,
+    allow_origins=["*"] if "*" in cors_origins else cors_origins,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
