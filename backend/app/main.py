@@ -38,4 +38,10 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    cloud_ready = bool(
+        settings.message_provider.lower() == "cloud"
+        and settings.whatsapp_cloud_token
+        and settings.whatsapp_phone_number_id
+        and settings.whatsapp_template_name
+    )
+    return {"status": "ok", "provider": settings.message_provider.lower(), "cloud_ready": cloud_ready}

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_template_name: str = ""
     whatsapp_template_language: str = "en"
+    whatsapp_template_parameter_name: str = "customer_name"
     whatsapp_template_image_url: str = ""
     whatsapp_cloud_api_version: str = "v25.0"
 

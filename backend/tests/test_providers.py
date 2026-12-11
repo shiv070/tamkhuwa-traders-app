@@ -26,10 +26,19 @@ def test_cloud_provider_stores_message_id(monkeypatch):
         def json(self):
             return {"messages": [{"id": "wamid_123"}]}
 
-    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: MockResponse())
+    captured = {}
+    def mock_post(*args, **kwargs):
+        captured.update(kwargs)
+        return MockResponse()
+
+    monkeypatch.setattr(httpx, "post", mock_post)
     result = CloudProvider().send("+919876543210", "Ravi")
     assert result.status == "SENT"
     assert result.message_id == "wamid_123"
+    body = captured["json"]
+    parameter = body["template"]["components"][0]["parameters"][0]
+    assert parameter["parameter_name"] == "customer_name"
+    assert parameter["text"] == "Ravi"
 
 
 def test_cloud_provider_handles_http_failure(monkeypatch):

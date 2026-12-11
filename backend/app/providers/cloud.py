@@ -18,7 +18,7 @@ class CloudProvider(MessageProvider):
             "template": {
                 "name": settings.whatsapp_template_name,
                 "language": {"code": settings.whatsapp_template_language},
-                "components": [{"type": "body", "parameters": [{"type": "text", "text": name}]}],
+                "components": [{"type": "body", "parameters": [{"type": "text", "parameter_name": settings.whatsapp_template_parameter_name, "text": name}]}],
             },
         }
         if settings.whatsapp_template_image_url:

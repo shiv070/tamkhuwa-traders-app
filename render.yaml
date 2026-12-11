@@ -16,6 +16,20 @@ services:
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: 480
       - key: CORS_ORIGINS
-        value: https://expo.dev
+        value: "*"
       - key: MESSAGE_PROVIDER
         value: wame
+      - key: WHATSAPP_CLOUD_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE_NAME
+        sync: false
+      - key: WHATSAPP_TEMPLATE_LANGUAGE
+        value: en
+      - key: WHATSAPP_TEMPLATE_PARAMETER_NAME
+        value: customer_name
+      - key: WHATSAPP_TEMPLATE_IMAGE_URL
+        sync: false
+      - key: WHATSAPP_CLOUD_API_VERSION
+        value: v25.0
