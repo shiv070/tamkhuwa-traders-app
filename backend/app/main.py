@@ -1,3 +1,8 @@
+import os
+import subprocess
+import sys
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -5,11 +10,26 @@ from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.api.customers import router as customers_router
 from app.core.config import get_settings
-from app.models.customer import Customer
-from app.models.owner import Owner
+
 
 settings = get_settings()
-app = FastAPI(title="Tamkhuwa Traders API", version="1.0.0", docs_url="/docs", openapi_url="/openapi.json")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True)
+    if os.getenv("OWNER_USERNAME") and os.getenv("OWNER_PASSWORD"):
+        subprocess.run([sys.executable, "-m", "app.scripts.create_owner"], check=True)
+    yield
+
+
+app = FastAPI(
+    title="Tamkhuwa Traders API",
+    version="1.0.0",
+    docs_url="/docs",
+    openapi_url="/openapi.json",
+    lifespan=lifespan,
+)
 
 cors_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
 app.add_middleware(
