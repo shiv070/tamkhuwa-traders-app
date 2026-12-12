@@ -24,12 +24,14 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
+        if value.startswith("postgresql+psycopg://"):
+            return value.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
         if value.startswith("postgresql+psycopg2://"):
-            return value.replace("postgresql+psycopg2://", "postgresql+psycopg://", 1)
+            return value
         if value.startswith("postgresql://"):
-            return value.replace("postgresql://", "postgresql+psycopg://", 1)
+            return value.replace("postgresql://", "postgresql+psycopg2://", 1)
         if value.startswith("postgres://"):
-            return value.replace("postgres://", "postgresql+psycopg://", 1)
+            return value.replace("postgres://", "postgresql+psycopg2://", 1)
         return value
 
 
