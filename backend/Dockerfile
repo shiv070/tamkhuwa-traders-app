@@ -6,4 +6,4 @@ RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt 
 COPY . .
 
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && if [ -n \"$OWNER_USERNAME\" ] && [ -n \"$OWNER_PASSWORD\" ]; then python -m app.scripts.create_owner; fi && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "python -c 'import psycopg; print(\"psycopg available\")' && alembic upgrade head && if [ -n \"$OWNER_USERNAME\" ] && [ -n \"$OWNER_PASSWORD\" ]; then python -m app.scripts.create_owner; fi && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
