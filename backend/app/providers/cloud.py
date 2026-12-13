@@ -10,6 +10,10 @@ class CloudProvider(MessageProvider):
         if not all([settings.whatsapp_cloud_token, settings.whatsapp_phone_number_id, settings.whatsapp_template_name]):
             return ProviderResult(status="FAILED", error_reason="WhatsApp Cloud configuration is incomplete")
 
+        body_parameter: dict[str, str] = {"type": "text", "text": name}
+        if settings.whatsapp_template_parameter_name:
+            body_parameter["parameter_name"] = settings.whatsapp_template_parameter_name
+
         payload: dict = {
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
@@ -18,7 +22,7 @@ class CloudProvider(MessageProvider):
             "template": {
                 "name": settings.whatsapp_template_name,
                 "language": {"code": settings.whatsapp_template_language},
-                "components": [{"type": "body", "parameters": [{"type": "text", "parameter_name": settings.whatsapp_template_parameter_name, "text": name}]}],
+                "components": [{"type": "body", "parameters": [body_parameter]}],
             },
         }
         if settings.whatsapp_template_image_url:
