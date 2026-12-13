@@ -34,6 +34,18 @@ class Settings(BaseSettings):
             return value.replace("postgres://", "postgresql+psycopg2://", 1)
         return value
 
+    @field_validator("whatsapp_template_name", "whatsapp_template_parameter_name")
+    @classmethod
+    def normalize_template_values(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("whatsapp_template_language")
+    @classmethod
+    def normalize_template_language(cls, value: str) -> str:
+        normalized = value.strip().lower().replace("-", "_")
+        aliases = {"english": "en_US", "english_us": "en_US", "en": "en_US", "en_us": "en_US", "hindi": "hi_IN", "hi": "hi_IN", "hi_in": "hi_IN"}
+        return aliases.get(normalized, value.strip())
+
 
 @lru_cache
 def get_settings() -> Settings:
