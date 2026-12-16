@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Directory, File, Paths } from 'expo-file-system';
+import { copyAsync } from 'expo-file-system/legacy';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../../store/store';
 import { isValidMobile, normalizeMobile } from '../../utils/phone';
@@ -11,7 +12,7 @@ import { LocalBill, saveBill, saveCustomerAttachments } from '../../services/bil
 
 export function AddCustomerScreen() {
   const dispatch = useDispatch<AppDispatch>();
-  const { isSubmitting, error, duplicate } = useSelector((state) => (state as RootState).customers);
+  const { isSubmitting, error, duplicate } = useSelector((state: unknown) => (state as RootState).customers);
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [consent, setConsent] = useState(false);
@@ -68,8 +69,9 @@ export function AddCustomerScreen() {
     const asset = result.assets[0];
     try {
       setBill(await saveBill(asset));
-    } catch {
-      Alert.alert('Unable to save bill', 'Check device storage and try again.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Check device storage and try again.';
+      Alert.alert('Unable to save bill', message);
     }
   }
 
@@ -83,7 +85,7 @@ export function AddCustomerScreen() {
       if (!directory.exists) directory.create();
       const safeName = `picture-${Date.now()}.jpg`;
       const destination = new File(directory, safeName);
-      await new File(asset.uri).copy(destination);
+      await copyAsync({ from: asset.uri, to: destination.uri });
       setPictureUri(destination.uri);
       setPictureName(asset.fileName ?? safeName);
     } catch {
@@ -92,7 +94,7 @@ export function AddCustomerScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Add customer</Text>
       <TextInput value={name} onChangeText={setName} placeholder="Customer name" style={styles.input} />
       <TextInput value={mobile} onChangeText={setMobile} placeholder="Mobile number" keyboardType="phone-pad" style={styles.input} />
@@ -122,12 +124,13 @@ export function AddCustomerScreen() {
       <Pressable disabled={isSubmitting} onPress={() => void submit()} style={[styles.button, isSubmitting && styles.disabled]}>
         {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Save & send</Text>}
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f7faf9', padding: 20 }, title: { fontSize: 24, fontWeight: '800', color: '#173b36', marginBottom: 20 },
+  container: { flex: 1, backgroundColor: '#f7faf9' }, content: { padding: 20, paddingBottom: 40 },
+  title: { fontSize: 24, fontWeight: '800', color: '#173b36', marginBottom: 20 },
   input: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#ccd6d3', borderRadius: 10, padding: 14, marginBottom: 12 },
   consentRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 10 }, checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: '#17776a', marginRight: 10 }, checked: { backgroundColor: '#17776a' }, consentText: { flex: 1, color: '#40514d' },
   attachmentCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginTop: 10 }, attachmentTitle: { fontWeight: '800', color: '#173b36', marginBottom: 4 }, attachmentHelp: { color: '#66756f', fontSize: 12, lineHeight: 18, marginBottom: 10 },

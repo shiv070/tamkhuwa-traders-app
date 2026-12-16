@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
+import { copyAsync } from 'expo-file-system/legacy';
 
 export type LocalBill = {
   id: string;
@@ -41,8 +42,7 @@ export async function saveBill(asset: { uri: string; name: string; mimeType?: st
   const safeName = asset.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const destination = new File(directory, `${id}-${safeName}`);
-  const source = new File(asset.uri);
-  await source.copy(destination);
+  await copyAsync({ from: asset.uri, to: destination.uri });
 
   const bill: LocalBill = {
     id,
