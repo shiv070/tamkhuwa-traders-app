@@ -8,6 +8,7 @@ from app.core.database import Base
 from app.models.customer import Customer
 from app.models.owner import Owner
 from app.models.bill import Bill
+from app.models.electricity_bill_record import ElectricityBillRecord
 
 config = context.config
 if config.config_file_name:

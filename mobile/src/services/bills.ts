@@ -18,6 +18,22 @@ export type BillAsset = {
   size?: number | null;
 };
 
+export type ElectricityBillRecord = {
+  id: number;
+  bill_id: number;
+  bill_filename: string;
+  customer_name: string | null;
+  bill_date: string | null;
+  due_date: string | null;
+  provider: string | null;
+  consumer_number: string | null;
+  units_consumed: number | null;
+  amount_due: number | null;
+  is_electricity_bill: boolean | null;
+  status: string;
+  extracted_at: string;
+};
+
 const MAX_BILL_SIZE = 10 * 1024 * 1024;
 
 function mimeTypeFor(asset: BillAsset): string {
@@ -34,6 +50,16 @@ function mimeTypeFor(asset: BillAsset): string {
 export async function listBills(): Promise<Bill[]> {
   const response = await api.get<Bill[]>('/bills');
   return response.data;
+}
+
+export async function listElectricityRecords(): Promise<ElectricityBillRecord[]> {
+  const response = await api.get<ElectricityBillRecord[]>('/bills/records');
+  return response.data;
+}
+
+export async function getElectricityRecordText(id: number): Promise<string> {
+  const response = await api.get<{ raw_text: string }>(`/bills/records/${id}`);
+  return response.data.raw_text;
 }
 
 export async function uploadBill(asset: BillAsset, customerId?: number): Promise<Bill> {

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
+        if "pooler.supabase.com" in value and "sslmode=" not in value:
+            value += "&sslmode=require" if "?" in value else "?sslmode=require"
         if value.startswith("postgresql+psycopg://"):
             return value.replace("postgresql+psycopg://", "postgresql+psycopg2://", 1)
         if value.startswith("postgresql+psycopg2://"):

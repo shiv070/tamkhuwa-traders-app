@@ -20,3 +20,9 @@ class Bill(Base):
 
     owner: Mapped["Owner"] = relationship("app.models.owner.Owner")
     customer: Mapped["Customer | None"] = relationship("app.models.customer.Customer")
+    electricity_record: Mapped["ElectricityBillRecord | None"] = relationship(
+        "app.models.electricity_bill_record.ElectricityBillRecord",
+        back_populates="bill",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
