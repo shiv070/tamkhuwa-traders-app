@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File, Paths } from 'expo-file-system';
-import { copyAsync } from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
+import { EncodingType, documentDirectory, makeDirectoryAsync, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 
 export type LocalBill = {
   id: string;
@@ -20,10 +20,9 @@ export type CustomerAttachments = {
   updatedAt: string;
 };
 
-function getBillsDirectory(): Directory {
-  const directory = new Directory(Paths.document, 'tamkhuwa-bills');
-  if (!directory.exists) directory.create();
-  return directory;
+function getBillsDirectory(): string {
+  if (!documentDirectory) throw new Error('Device document storage is unavailable.');
+  return `${documentDirectory}tamkhuwa-bills/`;
 }
 
 export async function listBills(): Promise<LocalBill[]> {
@@ -35,16 +34,19 @@ export async function listBills(): Promise<LocalBill[]> {
 }
 
 export async function saveBill(asset: { uri: string; name: string; mimeType?: string; size?: number }): Promise<LocalBill> {
-  const directory = getBillsDirectory();
+  const directoryUri = getBillsDirectory();
+  await makeDirectoryAsync(directoryUri, { intermediates: true });
+
   const safeName = asset.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const destination = new File(directory, `${id}-${safeName}`);
-  await copyAsync({ from: asset.uri, to: destination.uri });
+  const destinationUri = `${directoryUri}${id}-${safeName}`;
+  const base64 = await readAsStringAsync(asset.uri, { encoding: EncodingType.Base64 });
+  await writeAsStringAsync(destinationUri, base64, { encoding: EncodingType.Base64 });
 
   const bill: LocalBill = {
     id,
     name: asset.name,
-    uri: destination.uri,
+    uri: destinationUri,
     mimeType: asset.mimeType,
     size: asset.size,
     createdAt: new Date().toISOString(),

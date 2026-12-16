@@ -34,8 +34,9 @@ export function BillsScreen() {
       await saveBill(asset);
       await refresh();
       Alert.alert('Bill saved', 'The bill is stored only on this device and will not be sent to WhatsApp.');
-    } catch {
-      Alert.alert('Unable to save bill', 'Check device storage and try again.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Check device storage and try again.';
+      Alert.alert('Unable to save bill', message);
     }
   }
 
