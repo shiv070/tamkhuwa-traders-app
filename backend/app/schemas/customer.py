@@ -8,7 +8,6 @@ from app.core.phone import normalize_phone
 class CustomerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     mobile: str = Field(min_length=4, max_length=32)
-    consent: bool
     confirm_duplicate: bool = False
 
     @field_validator("name")
@@ -23,13 +22,6 @@ class CustomerCreate(BaseModel):
     @classmethod
     def normalize_mobile(cls, value: str) -> str:
         return normalize_phone(value)
-
-    @field_validator("consent")
-    @classmethod
-    def require_consent(cls, value: bool) -> bool:
-        if not value:
-            raise ValueError("Customer consent is required")
-        return value
 
 
 class StatusUpdate(BaseModel):

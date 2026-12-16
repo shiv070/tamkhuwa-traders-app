@@ -15,7 +15,7 @@ export const fetchCustomers = createAsyncThunk('customers/fetch', async (_, { re
   catch (error) { return rejectWithValue(getApiError(error)); }
 });
 
-export const createCustomer = createAsyncThunk('customers/create', async (payload: { name: string; mobile: string; consent: boolean; confirm_duplicate?: boolean }, { rejectWithValue }) => {
+export const createCustomer = createAsyncThunk('customers/create', async (payload: { name: string; mobile: string; confirm_duplicate?: boolean }, { rejectWithValue }) => {
   try { const response = await retryOnce(() => api.post('/customers', payload)); return response.data as Customer; }
   catch (error: unknown) {
     const axiosError = error as { response?: { status?: number; data?: { error?: { code?: string; message?: string } } } };

@@ -41,7 +41,7 @@ def create_customer(
             detail={"code": "DUPLICATE_CUSTOMER", "message": "This phone was added in the last 24 hours", "existing_customer_id": duplicate.id},
         )
 
-    customer = Customer(owner_id=owner.id, name=payload.name, phone_e164=payload.mobile, consent=payload.consent)
+    customer = Customer(owner_id=owner.id, name=payload.name, phone_e164=payload.mobile, consent=False)
     db.add(customer)
     db.commit()
     db.refresh(customer)
