@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Tamkhuwa Traders",
-    "slug": "tamkhuwa-traders",
+    "slug": "whatsappmessage",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.tamkhuwa.traders",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -24,6 +25,12 @@
     "plugins": [
       "expo-secure-store",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b44a78be-8448-4c52-a3f5-456ef4fb0920"
+      }
+    },
+    "owner": "shiv00700s-team"
   }
 }

@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.database import Base
 from app.models.customer import Customer
 from app.models.owner import Owner
+from app.models.bill import Bill
 
 config = context.config
 if config.config_file_name:

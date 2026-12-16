@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.auth import router as auth_router
+from app.api.bills import router as bills_router
 from app.api.customers import router as customers_router
 from app.core.config import get_settings
 
@@ -42,6 +43,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(customers_router, prefix="/api/v1")
+app.include_router(bills_router, prefix="/api/v1")
 
 
 @app.exception_handler(HTTPException)

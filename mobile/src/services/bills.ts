@@ -1,80 +1,65 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { File } from 'expo-file-system';
-import { EncodingType, documentDirectory, makeDirectoryAsync, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
+import { File, Paths } from 'expo-file-system';
+import { api } from './api';
 
-export type LocalBill = {
-  id: string;
-  name: string;
+export type Bill = {
+  id: number;
+  customer_id: number | null;
+  customer_name: string | null;
+  filename: string;
+  mime_type: string;
+  size: number;
+  created_at: string;
+};
+
+export type BillAsset = {
   uri: string;
-  mimeType?: string;
-  size?: number;
-  createdAt: string;
+  name: string;
+  mimeType?: string | null;
+  size?: number | null;
 };
 
-const STORAGE_KEY = 'tamkhuwa_local_bills';
-const CUSTOMER_ATTACHMENTS_KEY = 'tamkhuwa_customer_attachments';
+const MAX_BILL_SIZE = 10 * 1024 * 1024;
 
-export type CustomerAttachments = {
-  phoneE164: string;
-  billId?: string;
-  updatedAt: string;
-};
-
-function getBillsDirectory(): string {
-  if (!documentDirectory) throw new Error('Device document storage is unavailable.');
-  return `${documentDirectory}tamkhuwa-bills/`;
+function mimeTypeFor(asset: BillAsset): string {
+  if (asset.mimeType) return asset.mimeType;
+  const extension = asset.name.split('.').pop()?.toLowerCase();
+  if (extension === 'pdf') return 'application/pdf';
+  if (extension === 'png') return 'image/png';
+  if (extension === 'webp') return 'image/webp';
+  if (extension === 'heic') return 'image/heic';
+  if (extension === 'heif') return 'image/heif';
+  return 'image/jpeg';
 }
 
-export async function listBills(): Promise<LocalBill[]> {
-  const stored = await AsyncStorage.getItem(STORAGE_KEY);
-  if (!stored) return [];
-
-  const bills = JSON.parse(stored) as LocalBill[];
-  return bills.filter((bill) => new File(bill.uri).exists);
+export async function listBills(): Promise<Bill[]> {
+  const response = await api.get<Bill[]>('/bills');
+  return response.data;
 }
 
-export async function saveBill(asset: { uri: string; name: string; mimeType?: string; size?: number }): Promise<LocalBill> {
-  const directoryUri = getBillsDirectory();
-  await makeDirectoryAsync(directoryUri, { intermediates: true });
+export async function uploadBill(asset: BillAsset, customerId?: number): Promise<Bill> {
+  if (!asset.uri) throw new Error('The selected bill could not be accessed. Please choose it again.');
+  if (asset.size && asset.size > MAX_BILL_SIZE) throw new Error('Bills must be 10 MB or smaller.');
 
-  const safeName = asset.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const destinationUri = `${directoryUri}${id}-${safeName}`;
-  const base64 = await readAsStringAsync(asset.uri, { encoding: EncodingType.Base64 });
-  await writeAsStringAsync(destinationUri, base64, { encoding: EncodingType.Base64 });
-
-  const bill: LocalBill = {
-    id,
+  const form = new FormData();
+  form.append('file', {
+    uri: asset.uri,
     name: asset.name,
-    uri: destinationUri,
-    mimeType: asset.mimeType,
-    size: asset.size,
-    createdAt: new Date().toISOString(),
-  };
+    type: mimeTypeFor(asset),
+  } as unknown as Blob);
+  if (customerId !== undefined) form.append('customer_id', String(customerId));
 
-  const current = await listBills();
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([bill, ...current]));
-  return bill;
+  const response = await api.post<Bill>('/bills', form);
+  return response.data;
 }
 
-export async function deleteBill(bill: LocalBill): Promise<void> {
-  const file = new File(bill.uri);
-  if (file.exists) file.delete();
-
-  const bills = await listBills();
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(bills.filter((item) => item.id !== bill.id)));
+export async function deleteBill(id: number): Promise<void> {
+  await api.delete(`/bills/${id}`);
 }
 
-export async function saveCustomerAttachments(attachments: CustomerAttachments): Promise<void> {
-  const raw = await AsyncStorage.getItem(CUSTOMER_ATTACHMENTS_KEY);
-  const records = raw ? (JSON.parse(raw) as CustomerAttachments[]) : [];
-  const next = [attachments, ...records.filter((record) => record.phoneE164 !== attachments.phoneE164)].slice(0, 500);
-  await AsyncStorage.setItem(CUSTOMER_ATTACHMENTS_KEY, JSON.stringify(next));
-}
-
-export async function getCustomerAttachments(phoneE164: string): Promise<CustomerAttachments | null> {
-  const raw = await AsyncStorage.getItem(CUSTOMER_ATTACHMENTS_KEY);
-  if (!raw) return null;
-  const records = JSON.parse(raw) as CustomerAttachments[];
-  return records.find((record) => record.phoneE164 === phoneE164) ?? null;
+export async function downloadBill(bill: Bill): Promise<File> {
+  const response = await api.get<ArrayBuffer>(`/bills/${bill.id}/download`, { responseType: 'arraybuffer' });
+  const extension = bill.filename.split('.').pop()?.replace(/[^a-zA-Z0-9]/g, '') || 'bin';
+  const destination = new File(Paths.cache, `bill-${bill.id}.${extension}`);
+  await destination.write(new Uint8Array(response.data));
+  return destination;
 }
