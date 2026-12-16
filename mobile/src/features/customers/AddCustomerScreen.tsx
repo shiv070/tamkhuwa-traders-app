@@ -23,7 +23,7 @@ export function AddCustomerScreen() {
     if (createCustomer.fulfilled.match(result)) {
       const customer = result.payload;
       if (customer.wa_link) {
-        Alert.alert('Open WhatsApp', 'Send the thank-you message, then confirm its status.', [
+        Alert.alert('Open WhatsApp', 'WhatsApp will open with the thank-you text. Attach the Tamkhuwa thank-you photo, tap Send, then confirm the status in Customers.', [
           { text: 'Not now', style: 'cancel' },
           { text: 'Open WhatsApp', onPress: () => Linking.openURL(customer.wa_link!) },
         ]);
