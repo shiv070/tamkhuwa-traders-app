@@ -71,7 +71,7 @@ export function BillsScreen() {
           <View style={styles.card}>
             <Pressable onPress={() => void openBill(item)} style={styles.fileInfo}>
               <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.meta}>{new Date(item.createdAt).toLocaleString()}</Text>
+              <Text style={styles.meta}>Uploaded: {new Date(item.createdAt).toLocaleString()}</Text>
             </Pressable>
             <Pressable onPress={() => confirmDelete(item)} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></Pressable>
           </View>

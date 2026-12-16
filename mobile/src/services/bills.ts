@@ -17,9 +17,6 @@ const CUSTOMER_ATTACHMENTS_KEY = 'tamkhuwa_customer_attachments';
 export type CustomerAttachments = {
   phoneE164: string;
   billId?: string;
-  billName?: string;
-  pictureUri?: string;
-  pictureName?: string;
   updatedAt: string;
 };
 

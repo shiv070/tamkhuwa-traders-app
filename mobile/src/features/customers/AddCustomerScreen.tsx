@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
-import { Directory, File, Paths } from 'expo-file-system';
-import { copyAsync } from 'expo-file-system/legacy';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../../store/store';
 import { isValidMobile, normalizeMobile } from '../../utils/phone';
@@ -17,8 +14,6 @@ export function AddCustomerScreen() {
   const [mobile, setMobile] = useState('');
   const [consent, setConsent] = useState(false);
   const [bill, setBill] = useState<LocalBill | null>(null);
-  const [pictureUri, setPictureUri] = useState<string | null>(null);
-  const [pictureName, setPictureName] = useState<string | null>(null);
 
   const submit = useCallback(async (confirmDuplicate = false) => {
     if (!name.trim()) return Alert.alert('Name required', 'Enter the customer name.');
@@ -31,28 +26,25 @@ export function AddCustomerScreen() {
     if (createCustomer.fulfilled.match(result)) {
       const customer = result.payload;
       if (customer.wa_link) {
-        Alert.alert('Open WhatsApp', 'WhatsApp will open with the thank-you text. Attach the Tamkhuwa thank-you photo, tap Send, then confirm the status in Customers.', [
+        Alert.alert('Open WhatsApp', 'WhatsApp will open with the thank-you text. Tap Send, then confirm the status in Customers.', [
           { text: 'Not now', style: 'cancel' },
           { text: 'Open WhatsApp', onPress: () => Linking.openURL(customer.wa_link!) },
         ]);
       } else {
         Alert.alert('Message submitted', customer.status === 'SENT' ? 'The thank-you message was sent automatically.' : 'The automatic send could not complete. Check the customer status.');
       }
-      setName(''); setMobile(''); setConsent(false); setBill(null); setPictureUri(null); setPictureName(null);
+      setName(''); setMobile(''); setConsent(false); setBill(null);
 
-      // Save bill and picture associations if they exist
-      if (bill || pictureUri) {
+      // Save the internal bill association if it exists
+      if (bill) {
         await saveCustomerAttachments({
           phoneE164: normalized,
           billId: bill?.id,
-          billName: bill?.name,
-          pictureUri: pictureUri ?? undefined,
-          pictureName: pictureName ?? undefined,
           updatedAt: new Date().toISOString(),
         });
       }
     }
-  }, [consent, dispatch, mobile, name, bill, pictureUri, pictureName]);
+  }, [consent, dispatch, mobile, name, bill]);
 
   useEffect(() => {
     if (duplicate) {
@@ -75,24 +67,6 @@ export function AddCustomerScreen() {
     }
   }
 
-  async function selectWhatsAppPicture() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
-    if (result.canceled || !result.assets[0]) return;
-
-    const asset = result.assets[0];
-    try {
-      const directory = new Directory(Paths.document, 'tamkhuwa-whatsapp-pictures');
-      if (!directory.exists) directory.create();
-      const safeName = `picture-${Date.now()}.jpg`;
-      const destination = new File(directory, safeName);
-      await copyAsync({ from: asset.uri, to: destination.uri });
-      setPictureUri(destination.uri);
-      setPictureName(asset.fileName ?? safeName);
-    } catch {
-      Alert.alert('Unable to save picture', 'Choose the picture again and retry.');
-    }
-  }
-
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Add customer</Text>
@@ -107,16 +81,7 @@ export function AddCustomerScreen() {
         <Text style={styles.attachmentTitle}>Internal purchase bill</Text>
         <Text style={styles.attachmentHelp}>Saved only on this device; never sent to WhatsApp.</Text>
         <Pressable onPress={() => void selectBill()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>{bill ? bill.name : 'Attach bill PDF or photo'}</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.attachmentCard}>
-        <Text style={styles.attachmentTitle}>WhatsApp picture</Text>
-        <Text style={styles.attachmentHelp}>Choose the photo to manually attach in WhatsApp after it opens.</Text>
-        {pictureUri ? <Image source={{ uri: pictureUri }} style={styles.picturePreview} resizeMode="cover" /> : null}
-        <Pressable onPress={() => void selectWhatsAppPicture()} style={styles.secondaryButton}>
-          <Text style={styles.secondaryButtonText}>{pictureName ?? 'Choose picture'}</Text>
+          <Text style={styles.secondaryButtonText}>{bill ? `${bill.name} • ${new Date(bill.createdAt).toLocaleDateString()}` : 'Attach bill PDF or photo'}</Text>
         </Pressable>
       </View>
 
@@ -135,6 +100,5 @@ const styles = StyleSheet.create({
   consentRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 10 }, checkbox: { width: 22, height: 22, borderRadius: 5, borderWidth: 2, borderColor: '#17776a', marginRight: 10 }, checked: { backgroundColor: '#17776a' }, consentText: { flex: 1, color: '#40514d' },
   attachmentCard: { backgroundColor: '#fff', borderRadius: 12, padding: 14, marginTop: 10 }, attachmentTitle: { fontWeight: '800', color: '#173b36', marginBottom: 4 }, attachmentHelp: { color: '#66756f', fontSize: 12, lineHeight: 18, marginBottom: 10 },
   secondaryButton: { borderWidth: 1, borderColor: '#17776a', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 12 }, secondaryButtonText: { color: '#17776a', fontWeight: '700', textAlign: 'center' },
-  picturePreview: { width: '100%', height: 140, borderRadius: 8, marginBottom: 10 },
   button: { backgroundColor: '#17776a', borderRadius: 10, padding: 15, alignItems: 'center', marginTop: 12 }, disabled: { opacity: 0.6 }, buttonText: { color: '#fff', fontWeight: '700' }, error: { color: '#b42318' },
 });
