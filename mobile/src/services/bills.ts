@@ -11,6 +11,16 @@ export type LocalBill = {
 };
 
 const STORAGE_KEY = 'tamkhuwa_local_bills';
+const CUSTOMER_ATTACHMENTS_KEY = 'tamkhuwa_customer_attachments';
+
+export type CustomerAttachments = {
+  phoneE164: string;
+  billId?: string;
+  billName?: string;
+  pictureUri?: string;
+  pictureName?: string;
+  updatedAt: string;
+};
 
 function getBillsDirectory(): Directory {
   const directory = new Directory(Paths.document, 'tamkhuwa-bills');
@@ -54,4 +64,18 @@ export async function deleteBill(bill: LocalBill): Promise<void> {
 
   const bills = await listBills();
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(bills.filter((item) => item.id !== bill.id)));
+}
+
+export async function saveCustomerAttachments(attachments: CustomerAttachments): Promise<void> {
+  const raw = await AsyncStorage.getItem(CUSTOMER_ATTACHMENTS_KEY);
+  const records = raw ? (JSON.parse(raw) as CustomerAttachments[]) : [];
+  const next = [attachments, ...records.filter((record) => record.phoneE164 !== attachments.phoneE164)].slice(0, 500);
+  await AsyncStorage.setItem(CUSTOMER_ATTACHMENTS_KEY, JSON.stringify(next));
+}
+
+export async function getCustomerAttachments(phoneE164: string): Promise<CustomerAttachments | null> {
+  const raw = await AsyncStorage.getItem(CUSTOMER_ATTACHMENTS_KEY);
+  if (!raw) return null;
+  const records = JSON.parse(raw) as CustomerAttachments[];
+  return records.find((record) => record.phoneE164 === phoneE164) ?? null;
 }
