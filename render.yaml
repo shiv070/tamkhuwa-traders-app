@@ -26,7 +26,7 @@ services:
       - key: WHATSAPP_TEMPLATE_NAME
         sync: false
       - key: WHATSAPP_TEMPLATE_LANGUAGE
-        value: en_US
+        value: hi
       - key: WHATSAPP_TEMPLATE_PARAMETER_NAME
         value: customer_name
       - key: WHATSAPP_TEMPLATE_IMAGE_URL

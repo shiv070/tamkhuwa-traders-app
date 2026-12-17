@@ -17,6 +17,7 @@ export function AddCustomerScreen() {
 
   const submit = useCallback(async (confirmDuplicate = false) => {
     if (!name.trim()) return Alert.alert('Name required', 'Enter the customer name.');
+    if (!/[\u0900-\u097F]/.test(name) || /[A-Za-z]/.test(name)) return Alert.alert('नाम हिंदी में लिखें', 'ग्राहक का नाम देवनागरी में लिखें।');
     if (!isValidMobile(mobile)) return Alert.alert('Invalid mobile', 'Enter a 10-digit Indian number or full international number.');
 
     const normalized = normalizeMobile(mobile);
@@ -81,7 +82,7 @@ export function AddCustomerScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Add customer</Text>
-      <TextInput value={name} onChangeText={setName} placeholder="Customer name" style={styles.input} />
+      <TextInput value={name} onChangeText={setName} placeholder="ग्राहक का नाम हिंदी में" style={styles.input} />
       <TextInput value={mobile} onChangeText={setMobile} placeholder="Mobile number" keyboardType="phone-pad" style={styles.input} />
       <View style={styles.attachmentCard}>
         <Text style={styles.attachmentTitle}>Internal purchase bill</Text>

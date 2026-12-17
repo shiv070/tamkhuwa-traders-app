@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     whatsapp_cloud_token: str = ""
     whatsapp_phone_number_id: str = ""
     whatsapp_template_name: str = ""
-    whatsapp_template_language: str = "en_US"
+    whatsapp_template_language: str = "hi"
     whatsapp_template_parameter_name: str = "customer_name"
     whatsapp_template_image_url: str = ""
     whatsapp_cloud_api_version: str = "v25.0"
@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_template_language(cls, value: str) -> str:
         normalized = value.strip().lower().replace("-", "_")
-        aliases = {"english": "en_US", "english_us": "en_US", "en": "en_US", "en_us": "en_US", "hindi": "hi_IN", "hi": "hi_IN", "hi_in": "hi_IN"}
+        aliases = {"english": "en_US", "english_us": "en_US", "en": "en_US", "en_us": "en_US", "hindi": "hi", "hi": "hi", "hi_in": "hi"}
         return aliases.get(normalized, value.strip())
 
 

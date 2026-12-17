@@ -21,7 +21,7 @@ class CloudProvider(MessageProvider):
             "type": "template",
             "template": {
                 "name": settings.whatsapp_template_name,
-                "language": {"code": settings.whatsapp_template_language},
+                "language": {"code": "hi"},
                 "components": [{"type": "body", "parameters": [body_parameter]}],
             },
         }

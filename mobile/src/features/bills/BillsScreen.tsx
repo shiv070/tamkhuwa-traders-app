@@ -1,9 +1,9 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Bill, deleteBill, downloadBill, ElectricityBillRecord, getElectricityRecordText, listBills, listElectricityRecords, uploadBill } from '../../services/bills';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Bill, deleteBill, downloadBill, ElectricityBillRecord, getElectricityRecordText, listBills, listElectricityRecords, retryBillExtraction, uploadBill } from '../../services/bills';
 
 export function BillsScreen() {
   const [bills, setBills] = useState<Bill[]>([]);
@@ -26,6 +26,12 @@ export function BillsScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+
+  useEffect(() => {
+    if (!records.some((record) => record.status === 'PROCESSING')) return;
+    const timer = setInterval(() => { void refresh(); }, 4000);
+    return () => clearInterval(timer);
+  }, [records, refresh]);
 
   async function pickAndUploadBill() {
     const result = await DocumentPicker.getDocumentAsync({
@@ -65,6 +71,15 @@ export function BillsScreen() {
     }
   }
 
+  async function retryExtraction(bill: Bill) {
+    try {
+      await retryBillExtraction(bill.id);
+      await refresh();
+    } catch {
+      Alert.alert('Unable to read bill', 'Check your connection and try again.');
+    }
+  }
+
   function confirmDelete(bill: Bill) {
     Alert.alert('Delete bill', `Remove ${bill.filename}?`, [
       { text: 'Cancel', style: 'cancel' },
@@ -88,7 +103,10 @@ export function BillsScreen() {
         refreshing={loading}
         onRefresh={() => void refresh()}
         keyExtractor={(item) => String(item.id)}
-        ListEmptyComponent={loading ? undefined : <Text style={styles.empty}>No bills uploaded yet.</Text>}
+        initialNumToRender={10}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        ListEmptyComponent={loading ? <ActivityIndicator style={styles.emptySpinner} color="#17776a" /> : <Text style={styles.empty}>No bills uploaded yet.</Text>}
         ListHeaderComponent={
           <View style={styles.recordsSection}>
             <Text style={styles.sectionTitle}>Electricity bill records</Text>
@@ -119,7 +137,15 @@ export function BillsScreen() {
               <Text style={styles.name}>{item.filename}</Text>
               <Text style={styles.meta}>{item.customer_name ? `Customer: ${item.customer_name} • ` : ''}Uploaded: {new Date(item.created_at).toLocaleString()}</Text>
             </Pressable>
-            <Pressable onPress={() => confirmDelete(item)} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></Pressable>
+            <View style={styles.fileActions}>
+              {(() => {
+                const record = records.find((row) => row.bill_id === item.id);
+                return !record || (record.status !== 'PROCESSING' && record.status !== 'EXTRACTED' && record.status !== 'NOT_ELECTRICITY')
+                  ? <Pressable onPress={() => void retryExtraction(item)} style={styles.extractButton}><Text style={styles.extractText}>{record ? 'Retry read' : 'Read bill'}</Text></Pressable>
+                  : null;
+              })()}
+              <Pressable onPress={() => confirmDelete(item)} style={styles.deleteButton}><Text style={styles.deleteText}>Delete</Text></Pressable>
+            </View>
           </View>
         )}
       />
@@ -145,6 +171,8 @@ const styles = StyleSheet.create({
   recordMeta: { width: '100%', fontSize: 10, color: '#7a8985', marginTop: 6, paddingHorizontal: 3 },
   emptyRecords: { backgroundColor: '#fff', color: '#66756f', padding: 12, fontSize: 12 },
   fileInfo: { flex: 1 }, name: { fontWeight: '700', color: '#173b36' }, meta: { color: '#7a8985', fontSize: 12, marginTop: 4 },
+  fileActions: { alignItems: 'flex-end', gap: 6 }, extractButton: { borderRadius: 8, backgroundColor: '#e9f2ef', paddingHorizontal: 10, paddingVertical: 7 }, extractText: { color: '#17776a', fontWeight: '700', fontSize: 11 },
   deleteButton: { borderRadius: 8, backgroundColor: '#fee4e2', paddingHorizontal: 10, paddingVertical: 8 }, deleteText: { color: '#b42318', fontWeight: '700' },
   empty: { textAlign: 'center', color: '#66756f', paddingTop: 60 },
+  emptySpinner: { marginVertical: 30 },
 });

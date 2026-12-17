@@ -38,7 +38,11 @@ export const confirmStatus = createAsyncThunk('customers/status', async ({ id, s
 
 const customerSlice = createSlice({
   name: 'customers', initialState,
-  reducers: { clearCustomerError: (state) => { state.error = null; }, clearDuplicate: (state) => { state.duplicate = null; } },
+  reducers: {
+    clearCustomerError: (state) => { state.error = null; },
+    clearDuplicate: (state) => { state.duplicate = null; },
+    clearCustomerHistory: (state) => { state.items = []; state.error = null; state.duplicate = null; },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchCustomers.pending, (state) => { state.isLoading = true; state.error = null; })
@@ -57,5 +61,5 @@ const customerSlice = createSlice({
   },
 });
 
-export const { clearCustomerError, clearDuplicate } = customerSlice.actions;
+export const { clearCustomerError, clearDuplicate, clearCustomerHistory } = customerSlice.actions;
 export default customerSlice.reducer;

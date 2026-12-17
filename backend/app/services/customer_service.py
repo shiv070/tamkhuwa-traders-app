@@ -7,7 +7,7 @@ from app.models.customer import Customer, MessageStatus
 from app.providers import get_message_provider
 
 
-MESSAGE_TEMPLATE = "Thank you {name} for shopping at Tamkhuwa Traders! We truly appreciate your purchase. For any help, just reply to this message."
+MESSAGE_TEMPLATE = "नमस्ते {name} जी, तमखुवा ट्रेडर्स से खरीदारी करने के लिए आपका धन्यवाद।"
 
 
 def mask_phone(phone: str) -> str:

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
@@ -59,6 +60,16 @@ def list_customers(
     query = db.query(Customer).filter(Customer.owner_id == owner.id).order_by(desc(Customer.created_at), desc(Customer.id))
     items = query.offset(offset).limit(limit).all()
     return CustomerListResponse(items=[to_response(item) for item in items], limit=limit, offset=offset)
+
+
+@router.delete("/history", status_code=status.HTTP_204_NO_CONTENT)
+def clear_customer_history(
+    db: Session = Depends(get_db),
+    owner: Owner = Depends(get_current_owner),
+):
+    db.query(Customer).filter(Customer.owner_id == owner.id).delete(synchronize_session=False)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/{customer_id}/resend", response_model=CustomerResponse)

@@ -62,6 +62,10 @@ export async function getElectricityRecordText(id: number): Promise<string> {
   return response.data.raw_text;
 }
 
+export async function retryBillExtraction(billId: number): Promise<void> {
+  await api.post(`/bills/${billId}/extract`);
+}
+
 export async function uploadBill(asset: BillAsset, customerId?: number): Promise<Bill> {
   if (!asset.uri) throw new Error('The selected bill could not be accessed. Please choose it again.');
   if (asset.size && asset.size > MAX_BILL_SIZE) throw new Error('Bills must be 10 MB or smaller.');

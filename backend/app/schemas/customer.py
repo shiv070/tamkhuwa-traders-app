@@ -1,4 +1,5 @@
 from datetime import datetime
+import re
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -16,6 +17,8 @@ class CustomerCreate(BaseModel):
         value = " ".join(value.split())
         if not value:
             raise ValueError("Name is required")
+        if not re.search(r"[\u0900-\u097F]", value) or re.search(r"[A-Za-z]", value):
+            raise ValueError("ग्राहक का नाम हिंदी में लिखें")
         return value
 
     @field_validator("mobile")

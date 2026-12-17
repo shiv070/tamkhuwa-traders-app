@@ -1,12 +1,12 @@
 from pathlib import Path
+import logging
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File as FastAPIFile, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File as FastAPIFile, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from starlette.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
 from app.core.security import get_current_owner
 from app.models.bill import Bill
 from app.models.customer import Customer
@@ -15,9 +15,36 @@ from app.models.owner import Owner
 from app.schemas.bill import BillResponse, ElectricityBillRecordDetailResponse, ElectricityBillRecordResponse
 from app.services.electricity_ocr import extract_electricity_fields, read_bill_text
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/bills", tags=["bills"])
 MAX_BILL_SIZE = 10 * 1024 * 1024
 ALLOWED_MIME_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
+
+
+def process_bill_ocr(bill_id: int) -> None:
+    db = SessionLocal()
+    try:
+        bill = db.get(Bill, bill_id)
+        record = db.query(ElectricityBillRecord).filter(ElectricityBillRecord.bill_id == bill_id).first()
+        if bill is None or record is None:
+            return
+        try:
+            text = read_bill_text(bill.data, bill.mime_type, bill.filename)
+            extracted = extract_electricity_fields(text)
+            for key, value in extracted.items():
+                setattr(record, key, value)
+            db.commit()
+        except Exception:
+            logger.exception("Electricity bill OCR failed", extra={"bill_id": bill_id})
+            record.status = "OCR_FAILED"
+            record.raw_text = ""
+            record.is_electricity_bill = None
+            db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Unable to save electricity bill OCR result", extra={"bill_id": bill_id})
+    finally:
+        db.close()
 
 
 def to_response(bill: Bill) -> BillResponse:
@@ -54,6 +81,7 @@ def list_bills(db: Session = Depends(get_db), owner: Owner = Depends(get_current
 
 @router.post("", response_model=BillResponse, status_code=201)
 async def upload_bill(
+    background_tasks: BackgroundTasks,
     file: UploadFile = FastAPIFile(...),
     customer_id: int | None = Form(default=None),
     db: Session = Depends(get_db),
@@ -75,22 +103,6 @@ async def upload_bill(
         raise HTTPException(status_code=413, detail="Bills must be 10 MB or smaller")
 
     filename = Path(file.filename or "bill").name[:255] or "bill"
-    try:
-        ocr_text = await run_in_threadpool(read_bill_text, data, mime_type, filename)
-        extracted = extract_electricity_fields(ocr_text)
-    except Exception:
-        extracted = {
-            "bill_date": None,
-            "due_date": None,
-            "provider": None,
-            "consumer_number": None,
-            "units_consumed": None,
-            "amount_due": None,
-            "is_electricity_bill": None,
-            "raw_text": "",
-            "status": "OCR_FAILED",
-        }
-
     bill = Bill(
         owner_id=owner.id,
         customer_id=customer_id,
@@ -101,10 +113,11 @@ async def upload_bill(
     )
     db.add(bill)
     db.flush()
-    record = ElectricityBillRecord(owner_id=owner.id, bill_id=bill.id, **extracted)
+    record = ElectricityBillRecord(owner_id=owner.id, bill_id=bill.id, raw_text="", status="PROCESSING")
     db.add(record)
     db.commit()
     db.refresh(bill)
+    background_tasks.add_task(process_bill_ocr, bill.id)
     return to_response(bill)
 
 
@@ -163,6 +176,29 @@ def get_electricity_record(record_id: int, db: Session = Depends(get_db), owner:
     if row is None:
         raise HTTPException(status_code=404, detail="Electricity bill record not found")
     return ElectricityBillRecordDetailResponse(**row._mapping)
+
+
+@router.post("/{bill_id}/extract", status_code=202)
+def retry_bill_extraction(
+    bill_id: int,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    owner: Owner = Depends(get_current_owner),
+):
+    bill = db.get(Bill, bill_id)
+    if bill is None or bill.owner_id != owner.id:
+        raise HTTPException(status_code=404, detail="Bill not found")
+
+    record = db.query(ElectricityBillRecord).filter(ElectricityBillRecord.bill_id == bill.id).first()
+    if record is None:
+        record = ElectricityBillRecord(owner_id=owner.id, bill_id=bill.id, raw_text="", status="PROCESSING")
+        db.add(record)
+    else:
+        record.status = "PROCESSING"
+        record.raw_text = ""
+    db.commit()
+    background_tasks.add_task(process_bill_ocr, bill.id)
+    return {"bill_id": bill.id, "status": "PROCESSING"}
 
 
 @router.get("/{bill_id}/download")

@@ -13,6 +13,10 @@ def _run(command: list[str], timeout: int = 45) -> str:
     return result.stdout
 
 
+def _has_readable_text(text: str) -> bool:
+    return sum(character.isalnum() for character in text) >= 30
+
+
 def read_bill_text(data: bytes, mime_type: str, filename: str) -> str:
     suffix = Path(filename).suffix.lower()
     if mime_type == "application/pdf" or suffix == ".pdf":
@@ -20,24 +24,25 @@ def read_bill_text(data: bytes, mime_type: str, filename: str) -> str:
             pdf_path = Path(directory) / "bill.pdf"
             pdf_path.write_bytes(data)
             text = _run(["pdftotext", "-f", "1", "-l", "3", "-layout", str(pdf_path), "-"])
-            if len(text.strip()) >= 40:
+            if _has_readable_text(text):
                 return text[:30_000]
 
             prefix = Path(directory) / "page"
-            _run(["pdftoppm", "-f", "1", "-l", "3", "-r", "160", "-png", str(pdf_path), str(prefix)])
+            _run(["pdftoppm", "-f", "1", "-l", "3", "-r", "240", "-png", str(pdf_path), str(prefix)])
             pages = sorted(Path(directory).glob("page-*.png"))
-            chunks = [_run(["tesseract", str(page), "stdout", "--psm", "6"], timeout=60) for page in pages]
+            chunks = [_run(["tesseract", str(page), "stdout", "-l", "eng+hin", "--psm", "6"], timeout=60) for page in pages]
             return "\n".join(chunks)[:30_000]
 
     image_suffix = suffix if suffix in {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"} else ".img"
     with tempfile.TemporaryDirectory(prefix="bill-ocr-") as directory:
         image_path = Path(directory) / f"bill{image_suffix}"
         image_path.write_bytes(data)
-        return _run(["tesseract", str(image_path), "stdout", "--psm", "6"], timeout=60)[:30_000]
+        return _run(["tesseract", str(image_path), "stdout", "-l", "eng+hin", "--psm", "6"], timeout=60)[:30_000]
 
 
 def _date_after_label(text: str, label: str) -> date | None:
-    match = re.search(rf"{label}\s*(?:date)?\s*[:#-]?\s*(\d{{1,4}}[./-]\d{{1,2}}[./-]\d{{2,4}})", text, re.IGNORECASE)
+    normalized = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+    match = re.search(rf"{label}\s*(?:date|तिथि|दिनांक)?\s*[:#-]?\s*(\d{{1,4}}[./-]\d{{1,2}}[./-]\d{{2,4}})", normalized, re.IGNORECASE)
     if not match:
         return None
     value = match.group(1)
@@ -50,9 +55,10 @@ def _date_after_label(text: str, label: str) -> date | None:
 
 
 def _amount_after_label(text: str, label: str) -> Decimal | None:
+    normalized = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
     match = re.search(
         rf"{label}[^\d\n₹Rs.]*?(?:₹|Rs\.?|INR)?\s*([\d][\d,]*(?:\.\d{{1,2}})?)",
-        text,
+        normalized,
         re.IGNORECASE,
     )
     if not match:
@@ -65,32 +71,33 @@ def _amount_after_label(text: str, label: str) -> Decimal | None:
 
 def extract_electricity_fields(text: str) -> dict[str, object]:
     lower = text.lower()
-    electricity_terms = ("electricity", "electric", "power bill", "energy charge", "kwh", "kilowatt", "meter reading", "units consumed")
+    normalized = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
+    electricity_terms = ("electricity", "electric", "power bill", "energy charge", "kwh", "kilowatt", "meter reading", "units consumed", "बिजली", "विद्युत", "ऊर्जा", "यूनिट")
     is_electricity = sum(term in lower for term in electricity_terms) >= 1
 
     consumer_match = re.search(
-        r"(?:consumer\s*(?:no\.?|number|id)|account\s*(?:no\.?|number)|customer\s*id|service\s*connection\s*(?:no\.?|number))\s*[:#-]?\s*([A-Z0-9/-]{4,})",
-        text,
+        r"(?:consumer\s*(?:no\.?|number|id)|account\s*(?:no\.?|number)|customer\s*id|service\s*connection\s*(?:no\.?|number)|उपभोक्ता\s*(?:क्रमांक|संख्या|नंबर|आईडी)|खाता\s*(?:संख्या|नंबर)|कनेक्शन\s*(?:संख्या|नंबर))\s*[:#-]?\s*([A-Z0-9/-]{4,})",
+        normalized,
         re.IGNORECASE,
     )
     units_match = re.search(
-        r"(?:units?\s*consumed|consumption|energy\s*consumed|kwh)\s*[:#-]?\s*([\d,]+(?:\.\d{1,2})?)",
-        text,
+        r"(?:units?\s*consumed|consumption|energy\s*consumed|kwh|यूनिट\s*(?:खपत|उपभोग)?|खपत)\s*[:#-]?\s*([\d,]+(?:\.\d{1,2})?)",
+        normalized,
         re.IGNORECASE,
     )
     amount = None
-    for label in (r"total\s*amount\s*due", r"net\s*amount\s*payable", r"amount\s*payable", r"bill\s*amount", r"total\s*due"):
-        amount = _amount_after_label(text, label)
+    for label in (r"total\s*amount\s*due", r"net\s*amount\s*payable", r"amount\s*payable", r"bill\s*amount", r"total\s*due", r"कुल\s*देय", r"देय\s*राशि", r"कुल\s*राशि"):
+        amount = _amount_after_label(normalized, label)
         if amount is not None:
             break
 
-    provider_match = re.search(r"^([^\n]{2,80}(?:electricity|power|energy|utility)[^\n]{0,80})$", text, re.IGNORECASE | re.MULTILINE)
+    provider_match = re.search(r"^([^\n]{2,80}(?:electricity|power|energy|utility|बिजली|विद्युत|ऊर्जा|वितरण)[^\n]{0,80})$", text, re.IGNORECASE | re.MULTILINE)
     parsed = {
         "is_electricity_bill": is_electricity,
         "provider": provider_match.group(1).strip() if provider_match else None,
         "consumer_number": consumer_match.group(1).strip() if consumer_match else None,
-        "bill_date": _date_after_label(text, r"(?:bill|billing|issue|invoice)"),
-        "due_date": _date_after_label(text, r"(?:due|payment\s+due)"),
+        "bill_date": _date_after_label(normalized, r"(?:bill|billing|issue|invoice|बिल\s*(?:की\s*)?(?:तिथि|दिनांक))"),
+        "due_date": _date_after_label(normalized, r"(?:due|payment\s+due|अंतिम\s*तिथि|भुगतान\s*की\s*अंतिम\s*तिथि)"),
         "units_consumed": float(units_match.group(1).replace(",", "")) if units_match else None,
         "amount_due": amount,
         "raw_text": text[:30_000],
