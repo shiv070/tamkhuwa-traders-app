@@ -29,9 +29,17 @@ export type ElectricityBillRecord = {
   consumer_number: string | null;
   units_consumed: number | null;
   amount_due: number | null;
+  total_amount: number | null;
   is_electricity_bill: boolean | null;
   status: string;
   extracted_at: string;
+  items?: {
+    description: string;
+    quantity: number | null;
+    unit: string | null;
+    unit_price: number | null;
+    line_total: number | null;
+  }[];
 };
 
 const MAX_BILL_SIZE = 10 * 1024 * 1024;

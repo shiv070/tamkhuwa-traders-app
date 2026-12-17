@@ -109,23 +109,21 @@ export function BillsScreen() {
         ListEmptyComponent={loading ? <ActivityIndicator style={styles.emptySpinner} color="#17776a" /> : <Text style={styles.empty}>No bills uploaded yet.</Text>}
         ListHeaderComponent={
           <View style={styles.recordsSection}>
-            <Text style={styles.sectionTitle}>Electricity bill records</Text>
-            <Text style={styles.note}>Details are read from uploaded bills automatically. Check the original bill because OCR can make mistakes.</Text>
+            <Text style={styles.sectionTitle}>Bill extraction table</Text>
+            <Text style={styles.note}>Items, prices, and totals are read automatically. Check the original bill because OCR can make mistakes.</Text>
             <View style={styles.tableHeader}>
               <Text style={[styles.tableCell, styles.dateColumn, styles.tableHeading]}>Bill date</Text>
-              <Text style={[styles.tableCell, styles.consumerColumn, styles.tableHeading]}>Consumer</Text>
-              <Text style={[styles.tableCell, styles.numberColumn, styles.tableHeading]}>Units</Text>
-              <Text style={[styles.tableCell, styles.numberColumn, styles.tableHeading]}>Amount</Text>
+              <Text style={[styles.tableCell, styles.itemsColumn, styles.tableHeading]}>Materials</Text>
+              <Text style={[styles.tableCell, styles.numberColumn, styles.tableHeading]}>Total</Text>
             </View>
-            {records.filter((record) => record.is_electricity_bill !== false).length === 0 ? (
-              <Text style={styles.emptyRecords}>No electricity bill details extracted yet.</Text>
-            ) : records.filter((record) => record.is_electricity_bill !== false).map((record) => (
+            {records.length === 0 ? (
+              <Text style={styles.emptyRecords}>No bills extracted yet.</Text>
+            ) : records.map((record) => (
               <Pressable key={record.id} onPress={() => void viewExtractedText(record)} style={styles.recordRow}>
                 <Text style={[styles.tableCell, styles.dateColumn]}>{record.bill_date ? new Date(`${record.bill_date}T00:00:00`).toLocaleDateString() : new Date(record.extracted_at).toLocaleDateString()}</Text>
-                <Text style={[styles.tableCell, styles.consumerColumn]} numberOfLines={1}>{record.consumer_number ?? record.provider ?? '—'}</Text>
-                <Text style={[styles.tableCell, styles.numberColumn]}>{record.units_consumed ?? '—'}</Text>
-                <Text style={[styles.tableCell, styles.numberColumn]}>{record.amount_due == null ? '—' : record.amount_due.toFixed(2)}</Text>
-                <Text style={styles.recordMeta}>{record.customer_name ? `${record.customer_name} · ` : ''}{record.status === 'EXTRACTED' ? record.bill_filename : `${record.bill_filename} · ${record.status.replaceAll('_', ' ')}`}</Text>
+                <Text style={[styles.tableCell, styles.itemsColumn]} numberOfLines={2}>{record.items?.length ? record.items.map((item) => `${item.description}${item.quantity == null ? '' : ` ×${item.quantity}`} · ${item.line_total == null ? '—' : item.line_total.toFixed(2)}`).join('\n') : record.consumer_number ?? record.provider ?? '—'}</Text>
+                <Text style={[styles.tableCell, styles.numberColumn]}>{record.total_amount == null ? '—' : record.total_amount.toFixed(2)}</Text>
+                <Text style={styles.recordMeta}>{record.customer_name ? `${record.customer_name} · ` : ''}{record.bill_filename}{record.status === 'EXTRACTED' ? '' : ` · ${record.status.replaceAll('_', ' ')}`}</Text>
               </Pressable>
             ))}
             <Text style={styles.sectionTitle}>Uploaded bills</Text>
@@ -140,7 +138,7 @@ export function BillsScreen() {
             <View style={styles.fileActions}>
               {(() => {
                 const record = records.find((row) => row.bill_id === item.id);
-                return !record || (record.status !== 'PROCESSING' && record.status !== 'EXTRACTED' && record.status !== 'NOT_ELECTRICITY')
+                return !record || (record.status !== 'PROCESSING' && record.status !== 'EXTRACTED')
                   ? <Pressable onPress={() => void retryExtraction(item)} style={styles.extractButton}><Text style={styles.extractText}>{record ? 'Retry read' : 'Read bill'}</Text></Pressable>
                   : null;
               })()}
@@ -167,7 +165,7 @@ const styles = StyleSheet.create({
   recordRow: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#fff', paddingVertical: 10, paddingHorizontal: 2, borderBottomWidth: 1, borderColor: '#e4eae8' },
   tableCell: { color: '#344a45', fontSize: 11, paddingHorizontal: 3 },
   tableHeading: { fontWeight: '800', color: '#173b36' },
-  dateColumn: { width: '23%' }, consumerColumn: { width: '29%' }, numberColumn: { width: '24%', textAlign: 'right' },
+  dateColumn: { width: '25%' }, itemsColumn: { width: '50%' }, numberColumn: { width: '25%', textAlign: 'right' },
   recordMeta: { width: '100%', fontSize: 10, color: '#7a8985', marginTop: 6, paddingHorizontal: 3 },
   emptyRecords: { backgroundColor: '#fff', color: '#66756f', padding: 12, fontSize: 12 },
   fileInfo: { flex: 1 }, name: { fontWeight: '700', color: '#173b36' }, meta: { color: '#7a8985', fontSize: 12, marginTop: 4 },

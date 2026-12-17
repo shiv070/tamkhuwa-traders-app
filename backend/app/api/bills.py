@@ -10,10 +10,10 @@ from app.core.database import SessionLocal, get_db
 from app.core.security import get_current_owner
 from app.models.bill import Bill
 from app.models.customer import Customer
-from app.models.electricity_bill_record import ElectricityBillRecord
+from app.models.electricity_bill_record import BillLineItem, ElectricityBillRecord
 from app.models.owner import Owner
 from app.schemas.bill import BillResponse, ElectricityBillRecordDetailResponse, ElectricityBillRecordResponse
-from app.services.electricity_ocr import extract_electricity_fields, read_bill_text
+from app.services.electricity_ocr import extract_bill_fields, read_bill_text
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/bills", tags=["bills"])
@@ -30,15 +30,18 @@ def process_bill_ocr(bill_id: int) -> None:
             return
         try:
             text = read_bill_text(bill.data, bill.mime_type, bill.filename)
-            extracted = extract_electricity_fields(text)
+            extracted = extract_bill_fields(text)
+            items = extracted.pop("items")
             for key, value in extracted.items():
                 setattr(record, key, value)
+            record.items = [BillLineItem(**item) for item in items]
             db.commit()
         except Exception:
             logger.exception("Electricity bill OCR failed", extra={"bill_id": bill_id})
             record.status = "OCR_FAILED"
             record.raw_text = ""
             record.is_electricity_bill = None
+            record.items = []
             db.commit()
     except Exception:
         db.rollback()
@@ -135,6 +138,7 @@ def list_electricity_records(db: Session = Depends(get_db), owner: Owner = Depen
             ElectricityBillRecord.consumer_number,
             ElectricityBillRecord.units_consumed,
             ElectricityBillRecord.amount_due,
+            ElectricityBillRecord.total_amount,
             ElectricityBillRecord.is_electricity_bill,
             ElectricityBillRecord.status,
             ElectricityBillRecord.extracted_at,
@@ -146,7 +150,22 @@ def list_electricity_records(db: Session = Depends(get_db), owner: Owner = Depen
         .limit(200)
         .all()
     )
-    return [ElectricityBillRecordResponse(**row._mapping) for row in rows]
+    if not rows:
+        return []
+    record_ids = [row.id for row in rows]
+    line_items = (
+        db.query(BillLineItem)
+        .filter(BillLineItem.record_id.in_(record_ids))
+        .order_by(BillLineItem.id)
+        .all()
+    )
+    items_by_record: dict[int, list[BillLineItem]] = {}
+    for item in line_items:
+        items_by_record.setdefault(item.record_id, []).append(item)
+    return [
+        ElectricityBillRecordResponse(**row._mapping, items=items_by_record.get(row.id, []))
+        for row in rows
+    ]
 
 
 @router.get("/records/{record_id}", response_model=ElectricityBillRecordDetailResponse)
@@ -163,6 +182,7 @@ def get_electricity_record(record_id: int, db: Session = Depends(get_db), owner:
             ElectricityBillRecord.consumer_number,
             ElectricityBillRecord.units_consumed,
             ElectricityBillRecord.amount_due,
+            ElectricityBillRecord.total_amount,
             ElectricityBillRecord.is_electricity_bill,
             ElectricityBillRecord.status,
             ElectricityBillRecord.extracted_at,
@@ -175,7 +195,8 @@ def get_electricity_record(record_id: int, db: Session = Depends(get_db), owner:
     )
     if row is None:
         raise HTTPException(status_code=404, detail="Electricity bill record not found")
-    return ElectricityBillRecordDetailResponse(**row._mapping)
+    line_items = db.query(BillLineItem).filter(BillLineItem.record_id == record_id).order_by(BillLineItem.id).all()
+    return ElectricityBillRecordDetailResponse(**row._mapping, items=line_items)
 
 
 @router.post("/{bill_id}/extract", status_code=202)
