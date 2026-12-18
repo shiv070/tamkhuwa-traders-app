@@ -5,7 +5,7 @@ import { logout } from '../auth/authSlice';
 import { clearCustomerHistory } from './customerSlice';
 import { api, getApiError } from '../../services/api';
 
-const template = 'नमस्ते {name} जी,\nतमखुवा ट्रेडर्स से खरीदारी करने के लिए आपका धन्यवाद। हमें आपके विश्वास और सहयोग की बहुत सराहना है। किसी भी सहायता के लिए इसी संदेश का जवाब दें।';
+const template = 'नमस्ते {name} जी,\nतमकुहवा ट्रेडर्स से खरीदारी करने के लिए आपका धन्यवाद। हमें आपके विश्वास और सहयोग की बहुत सराहना है। किसी भी सहायता के लिए इसी संदेश का जवाब दें।';
 
 export function SettingsScreen() {
   const dispatch = useDispatch<AppDispatch>();

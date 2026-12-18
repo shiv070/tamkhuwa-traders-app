@@ -7,7 +7,7 @@ from app.models.customer import Customer, MessageStatus
 from app.providers import get_message_provider
 
 
-MESSAGE_TEMPLATE = "नमस्ते {name} जी, तमखुवा ट्रेडर्स से खरीदारी करने के लिए आपका धन्यवाद।"
+MESSAGE_TEMPLATE = "नमस्ते {name} जी, तमकुहवा ट्रेडर्स से खरीदारी करने के लिए आपका धन्यवाद।"
 
 
 def mask_phone(phone: str) -> str:
